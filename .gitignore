@@ -1,0 +1,21 @@
+# 编译产物
+*.exe
+*.obj
+*.o
+*.out
+a.out
+
+# 本地临时目录
+.tmp-toolchain/
+.dsh-acl-report/
+pdf-export/
+
+# 与项目无关的文件
+skill-library/
+__pycache__/
+*.pyc
+
+# 编辑器
+.vscode/
+.idea/
+.dsh-write-test.txt
