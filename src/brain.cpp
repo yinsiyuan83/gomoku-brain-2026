@@ -412,9 +412,10 @@ static int negamax(int depth, int alpha, int beta, int side, int br = -1, int bc
         }
 
         take_stone(r, c, side);
-        if (timeup) return 0;        if (val > best) { best = val; best_move = m; }
+        if (timeup) return 0;
+        if (val > best) { best = val; best_move = m; }
         if (val > alpha) alpha = val;
-        if (alpha >= beta) break;
+        if (alpha >= beta) break;      // ← β 剪枝：对手不会走进这个分支
     }
 
     if (br < 0) {
