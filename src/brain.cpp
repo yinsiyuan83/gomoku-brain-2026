@@ -325,27 +325,27 @@ static int gen_moves(int *out) {
 }
 
 // 便宜的邻域分：只看周围 8 格，用于深处节点（深处的节点数最多，排序不值得花大价钱）。
-static inline int cheap_score(int r, int c) {
+static inline int cheap_score(int r, int c, int side) {
     int s = 0;
     for (int dr = -1; dr <= 1; ++dr)
         for (int dc = -1; dc <= 1; ++dc) {
             if (!dr && !dc) continue;
             int nr = r + dr, nc = c + dc;
             if (nr < 0 || nr >= N || nc < 0 || nc >= N) continue;
-            if (board[nr][nc] == me) s += 3;
-            else if (board[nr][nc] == opp) s += 2;
+            if (board[nr][nc] == side) s += 3;
+            else if (board[nr][nc] == 3 - side) s += 2;
         }
     return s;
 }
 
 // 只挑出前 k 个最好的（k 就是宽度上限），不必把几十个候选全排序。
 // 全排序是插入排序 O(n²)，这里只做 k 轮选择，O(k·n)——节点内最贵的一步。
-static void order_moves(int *mv, int n, int depth, int k) {
+static void order_moves(int *mv, int n, int depth, int k, int side) {
     int sc[144];
     for (int i = 0; i < n; ++i) {
         int r = mv[i] / N, c = mv[i] % N;
-        sc[i] = (depth >= 4) ? cell_threat(r, c, me) * 2 + cell_threat(r, c, opp)
-                             : cheap_score(r, c);
+        sc[i] = (depth >= 4) ? cell_threat(r, c, side) * 2 + cell_threat(r, c, 3 - side)
+                             : cheap_score(r, c, side);
     }
     int top = (k < n) ? k : n;
     for (int i = 0; i < top; ++i) {
@@ -378,13 +378,25 @@ static int negamax(int depth, int alpha, int beta, int side, int br = -1, int bc
     int mv[144];
     int nm = 0;
     if (br >= 0 && board[br][bc] == EMPTY) {
+        // 被对手的冲四逼着堵——但前提是自己没有立刻成五的点：
+        // 有的话直接成五赢，根本不用理会他的四。
+        // （漏了这一步，搜索会把「对手堵四后自己形成活四」误判成必胜。）
+        int tmp[144];
+        int nt = gen_moves(tmp);
+        for (int i = 0; i < nt; ++i) {
+            int r = tmp[i] / N, c = tmp[i] % N;
+            board[r][c] = side;
+            bool w = has_five(r, c, side);
+            board[r][c] = EMPTY;
+            if (w) return WIN_SCORE - (int)(20 - depth);
+        }
         mv[nm++] = br * N + bc;
     } else {
         nm = gen_moves(mv);
         if (nm == 0) return 0;
         // 限宽：只搜排在最前的若干着法，用宽度换深度。
         int width = (depth >= 5) ? 8 : 5;
-        order_moves(mv, nm, depth, width);
+        order_moves(mv, nm, depth, width, side);
         if (nm > width) nm = width;
         if (tt_move >= 0) {
             int pos = -1;
@@ -468,7 +480,17 @@ static bool vcf_win(int side, int depth) {
         int nb = four_after(r, c, side, pts);
         bool win = false;
         if (nb >= 2) {
-            win = true;                              // 双四，堵一个还剩一个
+            // 「双四/活四」也要先确认对手不能立即成五——否则他根本不会来堵。
+            bool they = false;
+            for (int j = 0; j < ncand; ++j) {
+                int xr = cand[j] / N, xc = cand[j] % N;
+                if (board[xr][xc] != EMPTY) continue;
+                board[xr][xc] = 3 - side;
+                they = has_five(xr, xc, 3 - side);
+                board[xr][xc] = EMPTY;
+                if (they) break;
+            }
+            win = !they;
         } else if (nb == 1 && board[pts[0][0]][pts[0][1]] == EMPTY) {
             int br = pts[0][0], bc = pts[0][1];
             board[br][bc] = 3 - side;
@@ -568,7 +590,7 @@ static int choose_move() {
     int vcfm = vcf_root_move();
     if (vcfm >= 0) { last_reason = 'v'; return vcfm; }
 
-    order_moves(moves, nmoves, 6, nmoves);   // 根节点全排序：剪枝效率几乎完全取决于前面的着法好不好
+    order_moves(moves, nmoves, 6, nmoves, me);   // 根节点全排序：剪枝效率几乎完全取决于前面的着法好不好
 
     int best_move = moves[0];
     last_depth = 0;
@@ -594,6 +616,10 @@ static int choose_move() {
             }
             take_stone(r, c, me);
             if (timeup) break;
+#ifdef ENGINE_TEST
+            if (std::getenv("BRAIN_VERBOSE"))
+                std::fprintf(stderr, "  depth %d move %d,%d val %d\n", depth, r, c, val);
+#endif
             if (val > best) { best = val; best_here = m; }
             if (val > alpha) alpha = val;
         }
