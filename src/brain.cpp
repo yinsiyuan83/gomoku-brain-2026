@@ -338,19 +338,21 @@ static inline int cheap_score(int r, int c) {
     return s;
 }
 
-// 就地插入排序：着法数很小（几十个），比 std::sort 快，而且不分配内存。
-static void order_moves(int *mv, int n, int depth) {
+// 只挑出前 k 个最好的（k 就是宽度上限），不必把几十个候选全排序。
+// 全排序是插入排序 O(n²)，这里只做 k 轮选择，O(k·n)——节点内最贵的一步。
+static void order_moves(int *mv, int n, int depth, int k) {
     int sc[144];
     for (int i = 0; i < n; ++i) {
         int r = mv[i] / N, c = mv[i] % N;
         sc[i] = (depth >= 4) ? cell_threat(r, c, me) * 2 + cell_threat(r, c, opp)
                              : cheap_score(r, c);
     }
-    for (int i = 1; i < n; ++i) {
-        int m = mv[i], s = sc[i], j = i - 1;
-        while (j >= 0 && sc[j] < s) { mv[j + 1] = mv[j]; sc[j + 1] = sc[j]; --j; }
-        mv[j + 1] = m;
-        sc[j + 1] = s;
+    int top = (k < n) ? k : n;
+    for (int i = 0; i < top; ++i) {
+        int bi = i;
+        for (int j = i + 1; j < n; ++j)
+            if (sc[j] > sc[bi]) bi = j;
+        if (bi != i) { std::swap(mv[i], mv[bi]); std::swap(sc[i], sc[bi]); }
     }
 }
 
@@ -380,14 +382,16 @@ static int negamax(int depth, int alpha, int beta, int side, int br = -1, int bc
     } else {
         nm = gen_moves(mv);
         if (nm == 0) return 0;
-        order_moves(mv, nm, depth);
-        if (tt_move >= 0) {
-            for (int i = 0; i < nm; ++i)
-                if (mv[i] == tt_move) { std::swap(mv[0], mv[i]); break; }
-        }
         // 限宽：只搜排在最前的若干着法，用宽度换深度。
-        int width = (depth >= 5) ? 14 : 10;
+        int width = (depth >= 5) ? 8 : 5;
+        order_moves(mv, nm, depth, width);
         if (nm > width) nm = width;
+        if (tt_move >= 0) {
+            int pos = -1;
+            for (int i = 0; i < nm; ++i) if (mv[i] == tt_move) { pos = i; break; }
+            if (pos < 0 && nm > 0) { mv[nm - 1] = tt_move; pos = nm - 1; }  // 不在前宽内就挤掉最弱的一个
+            if (pos > 0) std::swap(mv[0], mv[pos]);
+        }
     }
 
     int best = -WIN_SCORE * 2, best_move = -1;
@@ -564,7 +568,7 @@ static int choose_move() {
     int vcfm = vcf_root_move();
     if (vcfm >= 0) { last_reason = 'v'; return vcfm; }
 
-    order_moves(moves, nmoves, 6);   // 根节点也排序：剪枝效率几乎完全取决于前面的着法好不好
+    order_moves(moves, nmoves, 6, nmoves);   // 根节点全排序：剪枝效率几乎完全取决于前面的着法好不好
 
     int best_move = moves[0];
     last_depth = 0;
