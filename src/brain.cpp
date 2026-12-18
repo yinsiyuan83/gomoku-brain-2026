@@ -1,4 +1,4 @@
-// brain.cpp —— 五子棋大脑程序
+﻿// brain.cpp —— 五子棋大脑程序
 //
 // 答辩按这个顺序讲：
 //   1. 协议层：一行一条指令；只在收到 TURN 时输出坐标，其余输出全部走 DEBUG。
@@ -53,8 +53,8 @@ static void rebuild_near() {
 // ---------- 计时 ----------
 using Clock = std::chrono::steady_clock;
 static Clock::time_point t_start;
-static double time_budget = 1.60;     // 单步预算；平台限制 2 秒，留 0.4 秒余量
-static double hard_deadline = 1.75;   // 硬保险：无论如何不越过
+static double time_budget = 1.75;     // 单步预算；平台限制 2 秒，留 0.25 秒余量
+static double hard_deadline = 1.85;   // 硬保险：无论如何不越过
 static bool timeup = false;
 static long long nodes = 0;
 static double time_used = 0;          // 我方本局累计用时；用于把总时间压在 90 秒以内
@@ -668,10 +668,10 @@ int main() {
             // 总时间自适应：全局上限 90 秒，按「还剩多少」分摊到后面每一手。
             // 短局用满 1.6 秒，长局自动收窄，避免下到一百多手时被总时间判负。
             double per = (85.0 - time_used) / 24.0;
-            if (per > 1.60) per = 1.60;
+            if (per > 1.75) per = 1.75;
             if (per < 0.20) per = 0.20;
             time_budget = per;
-            hard_deadline = per * 1.12;
+            hard_deadline = per + 0.10;
 #ifdef ENGINE_TEST
             eval_check();
 #endif
