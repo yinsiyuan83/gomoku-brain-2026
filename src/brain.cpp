@@ -344,8 +344,7 @@ static void order_moves(int *mv, int n, int depth, int k, int side) {
     int sc[144];
     for (int i = 0; i < n; ++i) {
         int r = mv[i] / N, c = mv[i] % N;
-        sc[i] = (depth >= 4) ? cell_threat(r, c, side) * 2 + cell_threat(r, c, 3 - side)
-                             : cheap_score(r, c, side);
+        sc[i] = cell_threat(r, c, side) * 2 + cell_threat(r, c, 3 - side);   // 所有深度都用威胁排序（浅层用 cheap_score 反而差）
     }
     int top = (k < n) ? k : n;
     for (int i = 0; i < top; ++i) {
