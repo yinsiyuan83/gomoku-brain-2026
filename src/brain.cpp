@@ -395,7 +395,7 @@ static int negamax(int depth, int alpha, int beta, int side, int br = -1, int bc
         nm = gen_moves(mv);
         if (nm == 0) return 0;
         // 限宽：只搜排在最前的若干着法，用宽度换深度。
-        int width = (depth >= 5) ? 8 : 5;
+        int width = (depth >= 5) ? 14 : 10;
         order_moves(mv, nm, depth, width, side);
         if (nm > width) nm = width;
         if (tt_move >= 0) {
